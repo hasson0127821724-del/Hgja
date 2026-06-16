@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NFC Pay</string>
+    <string name="app_tagline">Tap. Pay. Done.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title_1">Tap. Pay. Done.</string>
+    <string name="onboarding_desc_1">Pay with your NFC card or phone in a single tap. No cash needed.</string>
+    <string name="onboarding_title_2">Your 6-Digit ID</string>
+    <string name="onboarding_desc_2">Send money instantly using your unique 6-digit payment ID. Fast and secure.</string>
+    <string name="onboarding_title_3">Bank-Grade Security</string>
+    <string name="onboarding_desc_3">AES-256 encryption, mutual authentication, and zero balance on chip. Your money is always safe.</string>
+    <string name="onboarding_cta">Get Started</string>
+
+    <!-- Auth -->
+    <string name="login_title">Welcome Back</string>
+    <string name="login_email_label">Email</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_cta">Sign In</string>
+    <string name="login_biometric">Biometric Login</string>
+    <string name="login_forgot">Forgot Password?</string>
+    <string name="login_create">Create Account</string>
+
+    <!-- Home -->
+    <string name="home_greeting">Welcome,</string>
+    <string name="home_balance_label">Total Balance</string>
+    <string name="home_quick_send">Send</string>
+    <string name="home_quick_receive">Receive</string>
+    <string name="home_quick_nfc">NFC Pay</string>
+    <string name="home_quick_qr">QR Code</string>
+    <string name="home_recent_tx">Recent Transactions</string>
+    <string name="home_see_all">See All</string>
+
+    <!-- Send -->
+    <string name="send_title">Send Money</string>
+    <string name="send_step1_title">Who are you sending to?</string>
+    <string name="send_id_hint">6-Digit Payment ID</string>
+    <string name="send_verify">Verify Recipient</string>
+    <string name="send_step2_title">Enter Amount</string>
+    <string name="send_available">Available: </string>
+    <string name="send_cta">Send Money</string>
+    <string name="send_edit_recipient">Change Recipient</string>
+
+    <!-- NFC Pay -->
+    <string name="nfc_title">NFC Pay</string>
+    <string name="nfc_ready">Hold near reader</string>
+    <string name="nfc_processing">Processing…</string>
+    <string name="nfc_success">Payment Successful</string>
+    <string name="nfc_failed">Payment Failed</string>
+    <string name="nfc_retry">Try Again</string>
+
+    <!-- Transactions -->
+    <string name="tx_title">Transactions</string>
+    <string name="tx_filter_all">All</string>
+    <string name="tx_filter_sent">Sent</string>
+    <string name="tx_filter_received">Received</string>
+    <string name="tx_filter_nfc">NFC</string>
+    <string name="tx_empty">No transactions yet</string>
+
+    <!-- QR -->
+    <string name="qr_title">QR Code</string>
+    <string name="qr_share">Share Code</string>
+    <string name="qr_scan">Scan QR</string>
+    <string name="qr_expires">Expires in</string>
+
+    <!-- NFC Service -->
+    <string name="service_description">NFC Pay contactless payment service</string>
+    <string name="payment_aid_description">NFC Pay Payment</string>
+    <string name="other_aid_description">NFC Pay Other Services</string>
+    <string name="nfc_notification_title">NFC Pay Active</string>
+    <string name="nfc_notification_content">Ready to receive contactless payments</string>
+    <string name="nfc_channel_name">NFC Payment Service</string>
+
+    <!-- Errors -->
+    <string name="error_nfc_unavailable">NFC is not available on this device</string>
+    <string name="error_nfc_disabled">NFC is disabled. Enable it in Settings.</string>
+    <string name="error_insufficient_funds">Insufficient funds</string>
+    <string name="error_daily_limit">Daily limit exceeded</string>
+    <string name="error_invalid_id">Invalid payment ID</string>
+    <string name="error_network">Network error. Please try again.</string>
+
+    <!-- Currency -->
+    <string name="currency_code">SDG</string>
+</resources>

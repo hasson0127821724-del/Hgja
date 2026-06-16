@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- NFC waves icon - white on transparent -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,42 C60.627,42 66,47.373 66,54 C66,60.627 60.627,66 54,66 C47.373,66 42,60.627 42,54 C42,47.373 47.373,42 54,42 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:pathData="M40,54 C40,46.268 46.268,40 54,40 C61.732,40 68,46.268 68,54 C68,61.732 61.732,68 54,68 C46.268,68 40,61.732 40,54" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.6"
+        android:pathData="M34,54 C34,42.954 42.954,34 54,34 C65.046,34 74,42.954 74,54 C74,65.046 65.046,74 54,74 C42.954,74 34,65.046 34,54" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.3"
+        android:pathData="M28,54 C28,39.641 39.641,28 54,28 C68.359,28 80,39.641 80,54 C80,68.359 68.359,80 54,80 C39.641,80 28,68.359 28,54" />
+
+</vector>

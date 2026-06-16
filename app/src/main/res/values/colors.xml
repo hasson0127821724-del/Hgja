@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background -->
+    <color name="ic_launcher_background">#0A0A0A</color>
+
+    <!-- Status bar / navigation bar -->
+    <color name="deep_background">#0A0A0A</color>
+    <color name="surface_background">#1A1A1A</color>
+
+    <!-- Text -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_muted">#A3A3A3</color>
+
+    <!-- Status -->
+    <color name="color_success">#22C55E</color>
+    <color name="color_error">#EF4444</color>
+    <color name="color_pending">#F59E0B</color>
+</resources>

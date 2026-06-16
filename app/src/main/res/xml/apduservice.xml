@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/service_description"
+    android:requireDeviceUnlock="false">
+
+    <!--
+        NFC Pay Dedicated AID: F0 01 02 03 04 (NFC Pay proprietary)
+        Priority: FOREGROUND when app is open, PAYMENT at system level
+    -->
+    <aid-group
+        android:description="@string/payment_aid_description"
+        android:category="payment">
+
+        <!-- Primary NFC Pay AID -->
+        <aid-filter android:name="F001020304" />
+
+        <!-- Visa Contactless (fallback) -->
+        <aid-filter android:name="A0000000031010" />
+
+        <!-- Mastercard Contactless (fallback) -->
+        <aid-filter android:name="A0000000041010" />
+
+    </aid-group>
+
+    <aid-group
+        android:description="@string/other_aid_description"
+        android:category="other">
+
+        <!-- NDEF Tag Application -->
+        <aid-filter android:name="D2760000850101" />
+
+    </aid-group>
+
+</host-apdu-service>
