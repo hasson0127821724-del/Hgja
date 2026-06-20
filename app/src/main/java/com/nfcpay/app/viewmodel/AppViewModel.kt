@@ -3,33 +3,53 @@ package com.nfcpay.app.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nfcpay.app.NfcPayApplication
 import com.nfcpay.app.data.local.TokenStore
+import com.nfcpay.app.data.local.db.toDomain
 import com.nfcpay.app.data.models.*
 import com.nfcpay.app.network.NetworkModule
 import com.nfcpay.app.network.NetworkResult
 import com.nfcpay.app.repository.NfcPayRepository
+import com.nfcpay.app.repository.toDomain
+import com.nfcpay.app.wallet.LedgerIntegrityReport
+import com.nfcpay.app.wallet.WalletOpResult
+import com.nfcpay.app.wallet.toMajorUnits
+import com.nfcpay.app.wallet.toMinorUnits
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // ─────────────────────────────────────────────────────────────────────────────
 // NFC Pay – App-wide ViewModel
-// Toggle USE_MOCK_DATA = false to switch from demo data to real server
+//
+// The local Room ledger (via WalletEngine) is now ALWAYS the source of
+// truth for spendable balance and transaction history — that's what makes
+// NFC tap-to-pay work with no network at all. ENABLE_REMOTE_SYNC controls
+// only an OPTIONAL secondary path (profile sync, server-side recipient
+// lookup) layered on top, for if/when a real backend exists.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
-        // ── Set to false to use real server ──────────────────────────────────
-        const val USE_MOCK_DATA = true
+        const val ENABLE_REMOTE_SYNC = false
     }
 
-    // ── Repository (lazy so it doesn't block startup) ─────────────────────────
+    private val app: NfcPayApplication get() = getApplication()
+    private val walletEngine get() = app.walletEngine
+    private val walletDao get() = app.database.walletDao()
+    private val transactionDao get() = app.database.transactionDao()
+
+    // ── Optional remote layer (secondary, never the source of truth for balance) ─
     private val repository: NfcPayRepository by lazy {
-        val context    = application.applicationContext
+        val context = app.applicationContext
         val tokenStore = TokenStore(context)
         val apiService = NetworkModule.create(context)
         NfcPayRepository(apiService, tokenStore)
@@ -47,55 +67,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _qrState = MutableStateFlow(QrUiState())
     val qrState: StateFlow<QrUiState> = _qrState.asStateFlow()
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Initialise – load data from server or use mock
+    private val _integrityReport = MutableStateFlow<LedgerIntegrityReport?>(null)
+    val integrityReport: StateFlow<LedgerIntegrityReport?> = _integrityReport.asStateFlow()
+
     // ─────────────────────────────────────────────────────────────────────────
     init {
-        if (!USE_MOCK_DATA) {
+        // Wallets and transactions are observed live from Room. A real NFC
+        // tap handled entirely inside NfcPayService (a different component,
+        // possibly invoked while this Activity isn't even in the foreground)
+        // writes straight to the same database — these collectors are what
+        // make that show up here immediately, with no callback plumbing
+        // between the Service and this ViewModel at all.
+        viewModelScope.launch {
+            walletDao.observeAll().collect { entities ->
+                _uiState.update { state -> state.copy(wallets = entities.map { e -> e.toDomain() }) }
+            }
+        }
+        viewModelScope.launch {
+            transactionDao.observeRecent(50).collect { entities ->
+                _uiState.update { state -> state.copy(transactions = entities.map { e -> e.toDomain() }) }
+            }
+        }
+        viewModelScope.launch {
+            uiState
+                .map { it.activeWallet.id }
+                .distinctUntilChanged()
+                .filter { it.isNotEmpty() }
+                .flatMapLatest { walletId -> transactionDao.observeBalanceHistoryMinor(walletId) }
+                .collect { minorList ->
+                    if (minorList.isNotEmpty()) {
+                        val majorList = minorList.map { m -> m.toMajorUnits() }
+                        _uiState.update { state -> state.copy(balanceHistory = majorList) }
+                    }
+                }
+        }
+        if (ENABLE_REMOTE_SYNC) {
             loadDashboard()
         }
     }
 
     private fun loadDashboard() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                with(repository) {
-                    val profileResult = getProfile()
-                    val walletsResult = getWallets()
-                    val txResult      = getTransactions(pageSize = 20)
-
-                    if (profileResult is NetworkResult.Success &&
-                        walletsResult is NetworkResult.Success) {
-                        val user    = profileResult.data.toDomain()
-                        val wallets = walletsResult.data.map { it.toDomain() }
-                        val txList  = if (txResult is NetworkResult.Success) {
-                            txResult.data.transactions.map { it.toDomain() }
-                        } else emptyList()
-
-                        // Load balance history for first wallet
-                        val historyResult = getBalanceHistory(wallets.first().id)
-                        val history = if (historyResult is NetworkResult.Success) {
-                            historyResult.data.map { it.balance }
-                        } else _uiState.value.balanceHistory
-
-                        _uiState.update {
-                            it.copy(
-                                user           = user,
-                                wallets        = wallets,
-                                transactions   = txList,
-                                balanceHistory = history,
-                                isLoading      = false
-                            )
-                        }
-                    } else {
-                        val errorMsg = (profileResult as? NetworkResult.Error)?.message
-                            ?: "Failed to load dashboard"
-                        _uiState.update { it.copy(isLoading = false, error = errorMsg) }
-                    }
-                }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+            when (val r = repository.getProfile()) {
+                is NetworkResult.Success -> _uiState.update { it.copy(user = r.data.toDomain()) }
+                is NetworkResult.Error   -> _uiState.update { it.copy(error = r.message) }
+                else -> {}
             }
         }
     }
@@ -130,19 +146,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _sendState.update { it.copy(isVerifying = true, error = null) }
-            val recipient = if (USE_MOCK_DATA) {
-                delay(1200)
-                Recipient(id, "A****", "***47", "mock-wallet-$id")
+
+            val recipient = if (!ENABLE_REMOTE_SYNC) {
+                // No backend to resolve an arbitrary ID against. The
+                // recipient is treated as an external counterparty — the
+                // same way a real contactless terminal isn't a row in your
+                // own wallet's database either.
+                delay(600)
+                Recipient(id, "A****", "***47", "external-$id")
             } else {
-                with(repository) {
-                    when (val r = lookupRecipient(id)) {
-                        is NetworkResult.Success -> r.data.toDomain()
-                        is NetworkResult.Error   -> {
-                            _sendState.update { it.copy(isVerifying = false, error = r.message) }
-                            return@launch
-                        }
-                        else -> null
+                when (val r = repository.lookupRecipient(id)) {
+                    is NetworkResult.Success -> r.data.toDomain()
+                    is NetworkResult.Error -> {
+                        _sendState.update { it.copy(isVerifying = false, error = r.message) }
+                        return@launch
                     }
+                    else -> null
                 }
             }
             _sendState.update {
@@ -152,7 +171,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateSendAmount(input: String) {
-        val amount    = input.toDoubleOrNull() ?: 0.0
+        val amount = input.toDoubleOrNull() ?: 0.0
         val available = _uiState.value.activeWallet.balance
         _sendState.update {
             it.copy(amountInput = input,
@@ -178,53 +197,59 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSendAmount(if (c.length <= 1) "" else c.dropLast(1))
     }
 
+    /**
+     * Real local payment: debits the active wallet through WalletEngine —
+     * atomic balance/limit check, signed transaction, hash-chained ledger
+     * entry. This is the same code path NfcPayService uses for a real tap.
+     */
     fun executeSend() {
-        val state     = _sendState.value
-        val amount    = state.amountInput.toDoubleOrNull() ?: 0.0
-        val available = _uiState.value.activeWallet.balance
-        if (amount <= 0 || amount > available) {
+        val state = _sendState.value
+        val amount = state.amountInput.toDoubleOrNull() ?: 0.0
+        val activeWallet = _uiState.value.activeWallet
+        if (amount <= 0 || amount > activeWallet.balance) {
             _sendState.update { it.copy(error = "Invalid amount") }
             return
         }
         viewModelScope.launch {
             _sendState.update { it.copy(isSending = true, error = null) }
-            if (USE_MOCK_DATA) {
-                delay(1800)
-                recordLocalTransaction(
-                    type = TransactionType.DEBIT,
-                    channel = PaymentChannel.ID_CODE,
-                    amount = amount,
-                    name = state.recipient?.maskedName ?: "Unknown",
-                    id = state.recipientId
-                )
-                _sendState.update { it.copy(isSending = false, isComplete = true) }
-            } else {
-                with(repository) {
-                    when (val r = sendMoney(
-                        recipientPaymentId = state.recipientId,
-                        amount             = amount,
-                        currency           = _uiState.value.activeWallet.currency,
-                        sourceWalletId     = _uiState.value.activeWallet.id
-                    )) {
-                        is NetworkResult.Success -> {
-                            loadDashboard()
-                            _sendState.update { it.copy(isSending = false, isComplete = true) }
-                        }
-                        is NetworkResult.Error -> {
-                            _sendState.update { it.copy(isSending = false, error = r.message) }
-                        }
-                        else -> {}
+
+            val result = walletEngine.debit(
+                walletId = activeWallet.id,
+                amountMinor = amount.toMinorUnits(),
+                channel = "ID_CODE",
+                counterPartyId = state.recipientId,
+                counterPartyName = state.recipient?.maskedName ?: "Unknown"
+            )
+
+            when (result) {
+                is WalletOpResult.Success -> {
+                    if (ENABLE_REMOTE_SYNC) {
+                        repository.sendMoney(
+                            recipientPaymentId = state.recipientId,
+                            amount = amount,
+                            currency = activeWallet.currency,
+                            sourceWalletId = activeWallet.id
+                        )
                     }
+                    _sendState.update { it.copy(isSending = false, isComplete = true) }
+                }
+                is WalletOpResult.Failure -> {
+                    _sendState.update { it.copy(isSending = false, error = result.message) }
                 }
             }
         }
     }
 
-    fun resetSend()      { _sendState.value = SendUiState() }
-    fun editRecipient()  { _sendState.update { it.copy(step = SendStep.RECIPIENT, recipient = null, amountInput = "") } }
+    fun resetSend()     { _sendState.value = SendUiState() }
+    fun editRecipient() { _sendState.update { it.copy(step = SendStep.RECIPIENT, recipient = null, amountInput = "") } }
 
     // ─────────────────────────────────────────────────────────────────────────
     // NFC Pay
+    //
+    // simulateNfcSuccess() exercises the EXACT same WalletEngine.debit() path
+    // a real HCE tap uses (NfcPayService calls the blocking twin of this same
+    // function) — it is not a separate fake code path, so testing it here is
+    // testing the real local-payment logic, just without real hardware.
     // ─────────────────────────────────────────────────────────────────────────
 
     fun startNfcPayment(amount: Double) =
@@ -233,31 +258,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun simulateNfcSuccess() {
         viewModelScope.launch {
             _nfcState.update { it.copy(status = NfcStatus.PROCESSING) }
-            delay(1500)
-            if (USE_MOCK_DATA) {
-                recordLocalTransaction(
-                    type = TransactionType.DEBIT, channel = PaymentChannel.NFC_CARD,
-                    amount = _nfcState.value.amount, name = "NFC Terminal", id = "TERM-001"
-                )
-                _nfcState.update { it.copy(status = NfcStatus.SUCCESS) }
-            } else {
-                with(repository) {
-                    when (val r = submitNfcPayment(
-                        amount     = _nfcState.value.amount,
-                        currency   = _uiState.value.activeWallet.currency,
-                        terminalId = "TERM-001",
-                        authToken  = "mock-auth-token",
-                        walletId   = _uiState.value.activeWallet.id
-                    )) {
-                        is NetworkResult.Success -> {
-                            loadDashboard()
-                            _nfcState.update { it.copy(status = NfcStatus.SUCCESS) }
-                        }
-                        is NetworkResult.Error ->
-                            _nfcState.update { it.copy(status = NfcStatus.FAILED, error = r.message) }
-                        else -> {}
-                    }
-                }
+            delay(900)
+
+            val activeWallet = _uiState.value.activeWallet
+            val result = walletEngine.debit(
+                walletId = activeWallet.id,
+                amountMinor = _nfcState.value.amount.toMinorUnits(),
+                channel = "NFC_CARD",
+                counterPartyId = "TERM-001",
+                counterPartyName = "NFC Terminal"
+            )
+
+            when (result) {
+                is WalletOpResult.Success ->
+                    _nfcState.update { it.copy(status = NfcStatus.SUCCESS) }
+                is WalletOpResult.Failure ->
+                    _nfcState.update { it.copy(status = NfcStatus.FAILED, error = result.message) }
             }
         }
     }
@@ -265,13 +281,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun simulateNfcFailure() {
         viewModelScope.launch {
             _nfcState.update { it.copy(status = NfcStatus.PROCESSING) }
-            delay(1000)
+            delay(700)
             _nfcState.update { it.copy(status = NfcStatus.FAILED, error = "Card declined") }
         }
     }
 
-    fun retryNfc()  { _nfcState.update { it.copy(status = NfcStatus.WAITING, error = null) } }
-    fun resetNfc()  { _nfcState.value = NfcUiState() }
+    fun retryNfc() { _nfcState.update { it.copy(status = NfcStatus.WAITING, error = null) } }
+    fun resetNfc() { _nfcState.value = NfcUiState() }
 
     // ─────────────────────────────────────────────────────────────────────────
     // QR Code
@@ -279,61 +295,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun generateQrCode(amount: Double? = null) {
         viewModelScope.launch {
-            if (USE_MOCK_DATA) {
+            if (!ENABLE_REMOTE_SYNC) {
                 val user = _uiState.value.user
                 val payload = "nfcpay://pay?id=${user.paymentId}" +
                     (if (amount != null) "&amount=$amount" else "") +
                     "&ts=${System.currentTimeMillis()}"
                 _qrState.update { QrUiState(payload = payload, amount = amount, expiresAt = System.currentTimeMillis() + 60_000) }
             } else {
-                with(repository) {
-                    when (val r = generateQrCode(
-                        walletId   = _uiState.value.activeWallet.id,
-                        amount     = amount,
-                        ttlSeconds = 60
-                    )) {
-                        is NetworkResult.Success ->
-                            _qrState.update { QrUiState(
-                                payload   = r.data.payload,
-                                amount    = amount,
-                                expiresAt = r.data.expiresAt
-                            ) }
-                        is NetworkResult.Error ->
-                            _uiState.update { it.copy(error = r.message) }
-                        else -> {}
-                    }
+                when (val r = repository.generateQrCode(
+                    walletId   = _uiState.value.activeWallet.id,
+                    amount     = amount,
+                    ttlSeconds = 60
+                )) {
+                    is NetworkResult.Success ->
+                        _qrState.update { QrUiState(
+                            payload   = r.data.payload,
+                            amount    = amount,
+                            expiresAt = r.data.expiresAt
+                        ) }
+                    is NetworkResult.Error ->
+                        _uiState.update { it.copy(error = r.message) }
+                    else -> {}
                 }
             }
         }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Helpers
+    // Ledger Integrity — recomputes the hash chain and signatures for the
+    // active wallet's entire history and cross-checks the running balance.
     // ─────────────────────────────────────────────────────────────────────────
 
-    private fun recordLocalTransaction(
-        type: TransactionType, channel: PaymentChannel,
-        amount: Double, name: String, id: String
-    ) {
-        val tx = Transaction(
-            type = type, channel = channel, amount = amount,
-            counterPartyName = name, counterPartyId = id,
-            status = TransactionStatus.APPROVED
-        )
-        _uiState.update { ui ->
-            val wallets = ui.wallets.mapIndexed { i, w ->
-                if (i == ui.activeWalletIndex)
-                    w.copy(balance = if (type == TransactionType.DEBIT) w.balance - amount else w.balance + amount)
-                else w
-            }
-            ui.copy(wallets = wallets, transactions = listOf(tx) + ui.transactions)
+    fun verifyLedgerIntegrity() {
+        viewModelScope.launch {
+            val walletId = _uiState.value.activeWallet.id
+            if (walletId.isEmpty()) return@launch
+            _integrityReport.value = walletEngine.verifyIntegrity(walletId)
         }
     }
+
+    fun clearIntegrityReport() { _integrityReport.value = null }
 
     fun clearError() = _uiState.update { it.copy(error = null) }
 }
 
-// ── Supporting state classes ──────────────────────────────────────────────────
+// ── Supporting UI state classes ───────────────────────────────────────────────
 
 data class SendUiState(
     val step: SendStep = SendStep.RECIPIENT,
@@ -361,4 +367,3 @@ data class QrUiState(
     val amount: Double? = null,
     val expiresAt: Long = 0L
 )
-

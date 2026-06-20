@@ -97,108 +97,29 @@ data class Recipient(
     val maskedPhone: String,   // "***XX" - stars + last two digits
     val walletId: String
 )
-
 // ── UI State ──────────────────────────────────────────────────────────────────
 data class AppUiState(
-    val user: User = User(
-        fullName = "Ahmad Hassan",
-        email = "ahmad@example.com",
-        paymentId = "482019",
-        avatarInitial = 'A',
-        kycLevel = 2
-    ),
-    val wallets: List<Wallet> = listOf(
-        Wallet(type = WalletType.PERSONAL, balance = 15_420.50, dailySpent = 1_200.0),
-        Wallet(type = WalletType.SAVINGS, balance = 42_000.00),
-        Wallet(type = WalletType.MERCHANT, balance = 8_750.25)
-    ),
-    val transactions: List<Transaction> = generateSampleTransactions(),
+    val user: User = User(),
+    val wallets: List<Wallet> = emptyList(),
+    val transactions: List<Transaction> = emptyList(),
     val balanceVisible: Boolean = true,
     val activeWalletIndex: Int = 0,
     val isMerchantMode: Boolean = false,
-    val balanceHistory: List<Double> = listOf(
-        14200.0, 15800.0, 13900.0, 16200.0, 14800.0, 15100.0, 15420.5
-    ),
+    val balanceHistory: List<Double> = emptyList(),
     val nfcCard: NfcCard? = NfcCard(lastFourDigits = "4829"),
     val isLoading: Boolean = false,
     val error: String? = null
 ) {
-    val activeWallet: Wallet get() = wallets.getOrElse(activeWalletIndex) { wallets.first() }
+    // Falls back to an explicit empty-id placeholder (never a fresh random
+    // UUID) so callers can reliably detect "no real wallet yet" with a
+    // simple isNotEmpty() check, e.g. while Room is still seeding on first
+    // launch — this never throws even when wallets is empty.
+    val activeWallet: Wallet
+        get() = wallets.getOrNull(activeWalletIndex)
+            ?: wallets.firstOrNull()
+            ?: Wallet(id = "")
+
     val displayBalance: String get() = if (balanceVisible) {
         "%.2f".format(activeWallet.balance)
     } else "●●●●●●"
 }
-
-private fun generateSampleTransactions(): List<Transaction> = listOf(
-    Transaction(
-        type = TransactionType.CREDIT,
-        channel = PaymentChannel.NFC_CARD,
-        amount = 2500.0,
-        counterPartyName = "Fatima Al-Rashid",
-        counterPartyId = "192847",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 1_800_000,
-        reference = "TXN-001"
-    ),
-    Transaction(
-        type = TransactionType.DEBIT,
-        channel = PaymentChannel.QR_DYNAMIC,
-        amount = 450.0,
-        fee = 5.0,
-        counterPartyName = "Al-Nile Market",
-        counterPartyId = "773621",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 7_200_000,
-        reference = "TXN-002"
-    ),
-    Transaction(
-        type = TransactionType.DEBIT,
-        channel = PaymentChannel.ID_CODE,
-        amount = 800.0,
-        counterPartyName = "Omar Khalid",
-        counterPartyId = "385920",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 86_400_000,
-        reference = "TXN-003"
-    ),
-    Transaction(
-        type = TransactionType.CREDIT,
-        channel = PaymentChannel.HCE,
-        amount = 5000.0,
-        counterPartyName = "Salary Deposit",
-        counterPartyId = "000000",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 172_800_000,
-        reference = "TXN-004"
-    ),
-    Transaction(
-        type = TransactionType.DEBIT,
-        channel = PaymentChannel.NFC_CARD,
-        amount = 200.0,
-        counterPartyName = "Bus Transport Co.",
-        counterPartyId = "881234",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 259_200_000,
-        reference = "TXN-005"
-    ),
-    Transaction(
-        type = TransactionType.DEBIT,
-        channel = PaymentChannel.PAYMENT_LINK,
-        amount = 1200.0,
-        counterPartyName = "University Fees",
-        counterPartyId = "554433",
-        status = TransactionStatus.PENDING,
-        timestamp = System.currentTimeMillis() - 345_600_000,
-        reference = "TXN-006"
-    ),
-    Transaction(
-        type = TransactionType.CREDIT,
-        channel = PaymentChannel.QR_STATIC,
-        amount = 3500.0,
-        counterPartyName = "Client Payment",
-        counterPartyId = "229988",
-        status = TransactionStatus.APPROVED,
-        timestamp = System.currentTimeMillis() - 432_000_000,
-        reference = "TXN-007"
-    )
-)

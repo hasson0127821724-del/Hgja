@@ -149,69 +149,71 @@ class NfcPayRepository(
             apiService.getTransactions(page, pageSize, type, channel, status)
         }
     }
-
-    // ── DTO → Domain model mappers ────────────────────────────────────────────
-
-    fun UserDto.toDomain() = User(
-        id           = id,
-        fullName     = fullName,
-        email        = email,
-        paymentId    = paymentId,
-        avatarInitial = fullName.firstOrNull() ?: 'U',
-        kycLevel     = kycLevel
-    )
-
-    fun WalletDto.toDomain() = Wallet(
-        id          = id,
-        type        = when (type.uppercase()) {
-                          "MERCHANT" -> WalletType.MERCHANT
-                          "SAVINGS"  -> WalletType.SAVINGS
-                          "ESCROW"   -> WalletType.ESCROW
-                          else       -> WalletType.PERSONAL
-                      },
-        balance     = balance,
-        currency    = currency,
-        status      = when (status.uppercase()) {
-                          "FROZEN" -> WalletStatus.FROZEN
-                          "CLOSED" -> WalletStatus.CLOSED
-                          else     -> WalletStatus.ACTIVE
-                      },
-        dailyLimit  = dailyLimit,
-        dailySpent  = dailySpent
-    )
-
-    fun RecipientDto.toDomain() = Recipient(
-        paymentId   = paymentId,
-        maskedName  = maskedName,
-        maskedPhone = maskedPhone,
-        walletId    = walletId
-    )
-
-    fun TransactionDto.toDomain() = Transaction(
-        id                = id,
-        type              = if (type.uppercase() == "CREDIT") TransactionType.CREDIT else TransactionType.DEBIT,
-        channel           = when (channel.uppercase()) {
-                                "NFC_CARD"     -> PaymentChannel.NFC_CARD
-                                "HCE"          -> PaymentChannel.HCE
-                                "QR_DYNAMIC"   -> PaymentChannel.QR_DYNAMIC
-                                "QR_STATIC"    -> PaymentChannel.QR_STATIC
-                                "PAYMENT_LINK" -> PaymentChannel.PAYMENT_LINK
-                                "TOP_UP"       -> PaymentChannel.TOP_UP
-                                else           -> PaymentChannel.ID_CODE
-                            },
-        amount            = amount,
-        fee               = fee,
-        currency          = currency,
-        counterPartyName  = counterPartyName,
-        counterPartyId    = counterPartyId,
-        status            = when (status.uppercase()) {
-                                "APPROVED"  -> TransactionStatus.APPROVED
-                                "FAILED"    -> TransactionStatus.FAILED
-                                "REVERSED"  -> TransactionStatus.REVERSED
-                                else        -> TransactionStatus.PENDING
-                            },
-        timestamp         = timestamp,
-        reference         = reference,
-        note              = note
-    )
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DTO → Domain model mappers (top-level, no receiver scoping required)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fun UserDto.toDomain() = User(
+    id            = id,
+    fullName      = fullName,
+    email         = email,
+    paymentId     = paymentId,
+    avatarInitial = fullName.firstOrNull() ?: 'U',
+    kycLevel      = kycLevel
+)
+
+fun WalletDto.toDomain() = Wallet(
+    id         = id,
+    type       = when (type.uppercase()) {
+                     "MERCHANT" -> WalletType.MERCHANT
+                     "SAVINGS"  -> WalletType.SAVINGS
+                     "ESCROW"   -> WalletType.ESCROW
+                     else       -> WalletType.PERSONAL
+                 },
+    balance    = balance,
+    currency   = currency,
+    status     = when (status.uppercase()) {
+                     "FROZEN" -> WalletStatus.FROZEN
+                     "CLOSED" -> WalletStatus.CLOSED
+                     else     -> WalletStatus.ACTIVE
+                 },
+    dailyLimit = dailyLimit,
+    dailySpent = dailySpent
+)
+
+fun RecipientDto.toDomain() = Recipient(
+    paymentId   = paymentId,
+    maskedName  = maskedName,
+    maskedPhone = maskedPhone,
+    walletId    = walletId
+)
+
+fun TransactionDto.toDomain() = Transaction(
+    id               = id,
+    type             = if (type.uppercase() == "CREDIT") TransactionType.CREDIT else TransactionType.DEBIT,
+    channel          = when (channel.uppercase()) {
+                           "NFC_CARD"     -> PaymentChannel.NFC_CARD
+                           "HCE"          -> PaymentChannel.HCE
+                           "QR_DYNAMIC"   -> PaymentChannel.QR_DYNAMIC
+                           "QR_STATIC"    -> PaymentChannel.QR_STATIC
+                           "PAYMENT_LINK" -> PaymentChannel.PAYMENT_LINK
+                           "TOP_UP"       -> PaymentChannel.TOP_UP
+                           else           -> PaymentChannel.ID_CODE
+                       },
+    amount           = amount,
+    fee              = fee,
+    currency         = currency,
+    counterPartyName = counterPartyName,
+    counterPartyId   = counterPartyId,
+    status           = when (status.uppercase()) {
+                           "APPROVED" -> TransactionStatus.APPROVED
+                           "FAILED"   -> TransactionStatus.FAILED
+                           "REVERSED" -> TransactionStatus.REVERSED
+                           else       -> TransactionStatus.PENDING
+                       },
+    timestamp        = timestamp,
+    reference        = reference,
+    note             = note
+)

@@ -95,6 +95,7 @@ fun ReceiveScreen(viewModel: AppViewModel, onBack: () -> Unit) {
 @Composable
 fun ProfileScreen(viewModel: AppViewModel, onBack: () -> Unit, onLogout: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val integrityReport by viewModel.integrityReport.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = DeepBackground,
@@ -139,16 +140,67 @@ fun ProfileScreen(viewModel: AppViewModel, onBack: () -> Unit, onLogout: () -> U
 
             // Settings items
             GlassCard(level = GlassLevel.MEDIUM, cornerRadius = 20.dp, contentPadding = PaddingValues(0.dp)) {
-                listOf(
-                    Triple(Icons.Default.CreditCard, "My Cards", {}),
-                    Triple(Icons.Default.Security, "Security Settings", {}),
-                    Triple(Icons.Default.Notifications, "Notifications", {}),
-                    Triple(Icons.Default.Language, "Language & Region", {}),
-                    Triple(Icons.Outlined.Help, "Help & Support", {})
-                ).forEachIndexed { i, (icon, label, onClick) ->
-                    ProfileMenuItem(icon = icon, label = label, onClick = onClick)
-                    if (i < 4) GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                val menuItems = listOf(
+                    ProfileMenuEntry(Icons.Default.CreditCard, "My Cards"),
+                    ProfileMenuEntry(Icons.Default.Security, "Security Settings"),
+                    ProfileMenuEntry(Icons.Default.Notifications, "Notifications"),
+                    ProfileMenuEntry(Icons.Default.Language, "Language & Region"),
+                    ProfileMenuEntry(Icons.Outlined.Help, "Help & Support")
+                )
+                menuItems.forEachIndexed { i, entry ->
+                    ProfileMenuItem(icon = entry.icon, label = entry.label, onClick = {})
+                    if (i < menuItems.lastIndex) GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Ledger integrity verification — recomputes the hash chain and
+            // every transaction's signature for the active wallet, and
+            // cross-checks the running balance against what's stored.
+            GlassCard(level = GlassLevel.MEDIUM, cornerRadius = 20.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Security, null, tint = TextMuted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Ledger Integrity", color = TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text(
+                            "Re-verify the signed transaction chain for ${state.activeWallet.type.displayName}",
+                            color = TextMuted, fontSize = 12.sp
+                        )
+                    }
+                }
+
+                integrityReport?.let { report ->
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.size(18.dp)) {
+                            if (report.isValid) AnimatedCheckmark(modifier = Modifier.size(18.dp))
+                            else AnimatedXMark(modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (report.isValid) "Verified" else "Integrity check failed",
+                                color = if (report.isValid) ColorSuccess else ColorError,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                            Text(report.message, color = TextMuted, fontSize = 12.sp)
+                            Text(
+                                "${report.entryCount} ledger ${if (report.entryCount == 1) "entry" else "entries"} checked",
+                                color = TextDisabled, fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                OutlineButton(
+                    text = if (integrityReport == null) "Verify Now" else "Re-Verify",
+                    onClick = { viewModel.verifyLedgerIntegrity() },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -162,6 +214,11 @@ fun ProfileScreen(viewModel: AppViewModel, onBack: () -> Unit, onLogout: () -> U
     }
 }
 
+private data class ProfileMenuEntry(
+    val icon: ImageVector,
+    val label: String
+)
+
 @Composable
 private fun KycBadge(level: Int) {
     val color = when (level) {
@@ -170,7 +227,7 @@ private fun KycBadge(level: Int) {
         else -> ColorSuccess
     }
     Box(
-        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(color.copy(0.15f)).padding(horizontal = 8.dp, vertical = 3.dp)
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(0.15f)).padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text("KYC Level $level", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }

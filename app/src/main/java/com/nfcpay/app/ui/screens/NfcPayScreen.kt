@@ -29,6 +29,7 @@ import com.nfcpay.app.ui.components.*
 import com.nfcpay.app.ui.theme.*
 import com.nfcpay.app.viewmodel.AppViewModel
 import com.nfcpay.app.viewmodel.NfcStatus
+import kotlinx.coroutines.delay
 import kotlin.math.min
 
 @Composable
@@ -44,13 +45,13 @@ fun NfcPayScreen(viewModel: AppViewModel, onBack: () -> Unit) {
         when (nfcState.status) {
             NfcStatus.SUCCESS -> {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                kotlinx.coroutines.delay(300)
+                delay(300)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             NfcStatus.FAILED -> {
                 repeat(3) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    kotlinx.coroutines.delay(150)
+                    delay(150)
                 }
             }
             else -> {}

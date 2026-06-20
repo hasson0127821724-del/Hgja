@@ -32,6 +32,7 @@ import com.nfcpay.app.ui.components.*
 import com.nfcpay.app.ui.theme.*
 import com.nfcpay.app.viewmodel.AppViewModel
 import com.nfcpay.app.viewmodel.SendStep
+import kotlinx.coroutines.delay
 
 @Composable
 fun SendScreen(
@@ -44,7 +45,7 @@ fun SendScreen(
 
     LaunchedEffect(state.isComplete) {
         if (state.isComplete) {
-            kotlinx.coroutines.delay(1200)
+            delay(1200)
             viewModel.resetSend()
             onSuccess()
         }

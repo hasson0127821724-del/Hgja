@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,7 +78,7 @@ fun MorphingButton(
             .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = PureBlack.copy(alpha = 0.1f)),
+                indication = rememberRipple(color = PureBlack.copy(alpha = 0.1f)),
                 enabled = enabled && state == ButtonState.IDLE,
                 onClick = onClick
             ),
@@ -144,7 +145,7 @@ fun OutlineButton(
             .background(GlassMedium)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.1f)),
+                indication = rememberRipple(color = Color.White.copy(alpha = 0.1f)),
                 enabled = enabled,
                 onClick = onClick
             ),
@@ -184,7 +185,7 @@ fun GlassIconButton(
             .border(1.dp, BorderDefault, CircleShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.1f), bounded = false),
+                indication = rememberRipple(color = Color.White.copy(alpha = 0.1f), bounded = false),
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -217,7 +218,7 @@ fun NumpadKey(
             .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.08f)),
+                indication = rememberRipple(color = Color.White.copy(alpha = 0.08f)),
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

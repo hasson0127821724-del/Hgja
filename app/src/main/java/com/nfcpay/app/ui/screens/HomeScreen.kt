@@ -465,8 +465,7 @@ fun BottomNavBar(
     currentRoute: String
 ) {
     NavigationBar(
-        containerColor = MediumBackground,
-        modifier = Modifier.navigationBarsPadding()
+        containerColor = MediumBackground
     ) {
         NavigationBarItem(
             selected = currentRoute == "home",

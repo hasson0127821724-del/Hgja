@@ -2,14 +2,13 @@ package com.nfcpay.app.ui.screens
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,7 +17,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -234,8 +233,8 @@ private fun generateQrBitmap(content: String, size: Int = 512): Bitmap {
 @Composable
 private fun TimerCircle(progress: Float, color: Color, modifier: Modifier = Modifier) {
     val animatedProgress by animateFloatAsState(targetValue = progress, animationSpec = tween(500), label = "timer_arc")
-    androidx.compose.foundation.Canvas(modifier = modifier) {
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+    Canvas(modifier = modifier) {
+        val stroke = Stroke(width = 2.dp.toPx())
         drawArc(color = color.copy(alpha = 0.2f), startAngle = -90f, sweepAngle = 360f, useCenter = false, style = stroke)
         drawArc(color = color, startAngle = -90f, sweepAngle = 360f * animatedProgress, useCenter = false, style = stroke)
     }
